@@ -1,23 +1,17 @@
 from __future__ import annotations
-import sys
-from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT))
+from src.email_parser import parse_email_dict
 
-from src.engine import run  # noqa: E402
 
-def test_run_produces_output():
-    out = ROOT / "output" / "test_run"
-    if out.exists():
-        for f in out.glob("*"):
-            if f.is_file():
-                f.unlink()
-    summary = run(ROOT / "data", out)
-    assert isinstance(summary, dict)
-    assert out.exists()
-    assert any(out.glob("*.json"))
-
-if __name__ == "__main__":
-    test_run_produces_output()
-    print("smoke_ok")
+def test_end_to_end_smoke(classifier):
+    """Minimal end-to-end check: a phishing-style email is flagged as a threat."""
+    email = parse_email_dict(
+        {
+            "sender": "security@micr0soft-account.com",
+            "subject": "Verify your account now",
+            "body": "Confirm your password within 24 hours: http://micr0soft-account.com/verify",
+        }
+    )
+    result = classifier.classify(email)
+    assert result.category != "legitimate"
+    assert result.reasons
