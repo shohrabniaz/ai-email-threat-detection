@@ -1,0 +1,13 @@
+From: Microsoft Account Team <security@micr0soft-account.com>
+To: user@acme-corp.com
+Subject: Urgent: your account will be suspended
+Content-Type: text/plain; charset="utf-8"
+
+Dear user,
+
+We detected unusual sign-in activity on your account. You must verify your
+identity within 24 hours or your account will be permanently suspended.
+
+Confirm your password now: http://micr0soft-account.com/verify
+
+Microsoft Account Team

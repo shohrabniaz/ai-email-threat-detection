@@ -1,0 +1,17 @@
+From: Billing Dept <billing@invoices-secure-doc.com>
+To: accounts@acme-corp.com
+Subject: Invoice overdue - see attached statement
+Content-Type: multipart/mixed; boundary="sep"
+
+--sep
+Content-Type: text/plain; charset="utf-8"
+
+Please review the overdue invoice attached. Open the document and enable
+macros to see the full statement.
+
+--sep
+Content-Type: application/octet-stream; name="invoice_4821.exe"
+Content-Disposition: attachment; filename="invoice_4821.exe"
+
+(binary content omitted)
+--sep--
