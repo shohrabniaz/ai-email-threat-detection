@@ -1,59 +1,41 @@
+"""Backwards-compatible entry point.
+
+The original scaffold exposed ``src.engine.run(data_dir, out_dir)``. The real
+implementation now lives in :mod:`src.model`, :mod:`src.classifier` and
+:mod:`src.ingest`. This shim is kept so older references keep working: it
+trains the model if needed, classifies the sample dataset, and writes a report.
+"""
+
 from __future__ import annotations
-import csv
-import json
-from collections import Counter, defaultdict
+
 from pathlib import Path
 
-def load_rows(path: Path) -> list[dict]:
-    with path.open(newline="", encoding="utf-8") as f:
-        return list(csv.DictReader(f))
+from .classifier import EmailThreatClassifier
+from .config import get_config
+from .ingest import ingest, write_report
+from .model import save_model, train
 
-def score_text(text: str, positive: set[str], negative: set[str]) -> float:
-    tokens = [t.strip(".,!?").lower() for t in (text or "").split()]
-    if not tokens:
-        return 0.0
-    pos = sum(1 for t in tokens if t in positive)
-    neg = sum(1 for t in tokens if t in negative)
-    return round((pos - neg) / len(tokens), 4)
 
-def analyse(rows: list[dict]) -> dict:
-    positive = {"good", "great", "ok", "resolved", "safe", "legit", "ham"}
-    negative = {"bad", "phish", "malware", "urgent", "fraud", "spam", "breach", "fail", "risk"}
-    labeled = []
-    for r in rows:
-        text = r.get("text") or r.get("subject") or r.get("message") or ""
-        s = score_text(text, positive, negative)
-        label = r.get("label") or ("risk" if s < 0 else "benign")
-        labeled.append({**r, "score": s, "predicted": "risk" if s < 0 else "benign", "label": label})
-    by = Counter(x["predicted"] for x in labeled)
-    matched = sum(1 for x in labeled if x.get("label") and x["label"] == x["predicted"])
-    return {
-        "row_count": len(labeled),
-        "prediction_counts": dict(by),
-        "accuracy_if_labeled": round(matched / max(len(labeled), 1), 3),
-        "samples": labeled[:10],
-    }
+def _resolve_dataset(data_dir: Path) -> Path:
+    data_dir = Path(data_dir)
+    if data_dir.is_file():
+        return data_dir
+    for name in ("sample_emails.csv", "dataset.csv"):
+        candidate = data_dir / name
+        if candidate.exists():
+            return candidate
+    raise FileNotFoundError(f"no dataset found under {data_dir}")
 
-def metric_dashboard(rows: list[dict], metric_col: str = "value") -> dict:
-    series = defaultdict(list)
-    for r in rows:
-        key = r.get("category") or r.get("day") or "all"
-        try:
-            series[key].append(float(r.get(metric_col) or r.get("metric") or 0))
-        except ValueError:
-            continue
-    summary = {
-        k: {"count": len(v), "avg": round(sum(v)/len(v), 2) if v else 0, "max": max(v) if v else 0, "min": min(v) if v else 0}
-        for k, v in series.items()
-    }
-    return {"categories": summary, "category_count": len(summary)}
 
 def run(data_dir: Path, out_dir: Path) -> dict:
-    rows = load_rows(data_dir / "dataset.csv")
-    if rows and ("text" in rows[0] or "subject" in rows[0] or "message" in rows[0]):
-        summary, name = analyse(rows), "ai_analysis.json"
-    else:
-        summary, name = metric_dashboard(rows), "analytics_summary.json"
-    out_dir.mkdir(parents=True, exist_ok=True)
-    (out_dir / name).write_text(json.dumps(summary, indent=2), encoding="utf-8")
-    return summary
+    """Train (if needed) and classify the dataset, returning a summary."""
+    cfg = get_config()
+    dataset = _resolve_dataset(data_dir)
+    model_path = cfg.model_path
+    if not model_path.exists():
+        pipeline, _ = train(dataset)
+        save_model(pipeline, model_path)
+    classifier = EmailThreatClassifier.load(model_path)
+    report = ingest(classifier, dataset)
+    write_report(report, Path(out_dir))
+    return report["summary"]

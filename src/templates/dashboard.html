@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>AI Email Threat Detection - SOC Console</title>
+  <style>
+    :root { --bg:#0d1117; --panel:#161b22; --border:#30363d; --fg:#e6edf3; --muted:#8b949e; --accent:#2f81f7; }
+    * { box-sizing: border-box; }
+    body { margin:0; font-family: -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+           background:var(--bg); color:var(--fg); line-height:1.5; }
+    header { padding:20px 32px; border-bottom:1px solid var(--border); background:var(--panel); }
+    header h1 { margin:0; font-size:20px; }
+    header p { margin:4px 0 0; color:var(--muted); font-size:13px; }
+    .wrap { max-width:1000px; margin:0 auto; padding:24px 32px; display:grid; grid-template-columns:1fr 1fr; gap:24px; }
+    @media (max-width:860px) { .wrap { grid-template-columns:1fr; } }
+    .card { background:var(--panel); border:1px solid var(--border); border-radius:10px; padding:20px; }
+    label { display:block; font-size:13px; color:var(--muted); margin:12px 0 4px; }
+    input, textarea { width:100%; background:var(--bg); color:var(--fg); border:1px solid var(--border);
+                      border-radius:6px; padding:10px; font-size:14px; font-family:inherit; }
+    textarea { resize:vertical; }
+    button { margin-top:16px; background:var(--accent); color:#fff; border:0; border-radius:6px;
+             padding:10px 18px; font-size:14px; cursor:pointer; }
+    button:hover { filter:brightness(1.1); }
+    .verdict { font-size:22px; font-weight:700; text-transform:uppercase; letter-spacing:.5px; }
+    .confidence { color:var(--muted); font-size:14px; margin-top:4px; }
+    .bar { height:8px; background:var(--bg); border-radius:4px; overflow:hidden; margin:4px 0 10px; }
+    .bar > span { display:block; height:100%; background:var(--accent); }
+    .row { display:flex; justify-content:space-between; font-size:13px; margin-bottom:2px; }
+    ul { margin:8px 0 0; padding-left:18px; }
+    li { margin-bottom:6px; font-size:14px; }
+    .terms span { display:inline-block; background:var(--bg); border:1px solid var(--border);
+                  border-radius:12px; padding:2px 10px; margin:3px 4px 0 0; font-size:12px; }
+    .alert { background:#3d1d1d; border:1px solid #cf222e; color:#ffdce0; padding:12px; border-radius:6px; font-size:13px; }
+    .note { color:var(--muted); font-size:12px; margin-top:16px; }
+    code { background:var(--bg); padding:2px 5px; border-radius:4px; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>AI Email Threat Detection &mdash; SOC Console</h1>
+    <p>Classify an email as legitimate, phishing, BEC, spam, scam or malicious, with a confidence score and plain-language reasoning.</p>
+  </header>
+  <div class="wrap">
+    <div class="card">
+      <h2 style="margin-top:0;font-size:16px;">Analyse an email</h2>
+      {% if not model_ready %}
+        <div class="alert">Model not loaded: {{ error }}<br />Train it with <code>python -m src.cli train</code>.</div>
+      {% elif error %}
+        <div class="alert">{{ error }}</div>
+      {% endif %}
+      <form method="post" action="/classify">
+        <label for="sender">Sender (optional)</label>
+        <input id="sender" name="sender" value="{{ sender }}" placeholder="ceo@example.com" />
+        <label for="subject">Subject</label>
+        <input id="subject" name="subject" value="{{ subject }}" placeholder="Urgent: verify your account" />
+        <label for="body">Body</label>
+        <textarea id="body" name="body" rows="10" placeholder="Paste the email body here...">{{ body }}</textarea>
+        <button type="submit">Classify</button>
+      </form>
+      <p class="note">Runs on a model trained on <strong>synthetic sample data</strong>. Verdicts are decision support, not ground truth.</p>
+    </div>
+
+    <div class="card">
+      <h2 style="margin-top:0;font-size:16px;">Result</h2>
+      {% if result %}
+        {% set colour = styles.get(result.category, '#2f81f7') %}
+        <div class="verdict" style="color:{{ colour }}">{{ result.category }}</div>
+        <div class="confidence">Confidence: {{ (result.confidence * 100) | round(1) }}%</div>
+
+        <h3 style="font-size:13px;color:var(--muted);margin:18px 0 6px;">Category probabilities</h3>
+        {% for cat, prob in result.probabilities.items() | sort(attribute='1', reverse=True) %}
+          <div class="row"><span>{{ cat }}</span><span>{{ (prob * 100) | round(1) }}%</span></div>
+          <div class="bar"><span style="width:{{ (prob * 100) | round(1) }}%;background:{{ styles.get(cat, '#2f81f7') }}"></span></div>
+        {% endfor %}
+
+        <h3 style="font-size:13px;color:var(--muted);margin:18px 0 6px;">Why</h3>
+        <ul>
+          {% for reason in result.reasons %}<li>{{ reason }}</li>{% endfor %}
+        </ul>
+
+        {% if result.top_terms %}
+          <h3 style="font-size:13px;color:var(--muted);margin:18px 0 6px;">Influential terms</h3>
+          <div class="terms">
+            {% for term in result.top_terms %}<span>{{ term }}</span>{% endfor %}
+          </div>
+        {% endif %}
+      {% else %}
+        <p style="color:var(--muted);">Submit an email to see its classification, confidence and reasoning.</p>
+      {% endif %}
+    </div>
+  </div>
+</body>
+</html>

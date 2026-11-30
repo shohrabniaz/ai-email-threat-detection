@@ -1,0 +1,16 @@
+.git
+.github
+__pycache__/
+*.pyc
+.venv/
+venv/
+output/
+models/
+.pytest_cache/
+.ruff_cache/
+01_Design/
+02_Evaluation/
+evidence/
+Final_Submission/
+*.md
+tests/
