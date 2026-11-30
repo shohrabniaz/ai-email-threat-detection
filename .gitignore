@@ -9,4 +9,9 @@ _tmp/
 Speaker_Only/
 .sixth/
 .venv/
+venv/
 output/
+models/
+.pytest_cache/
+.ruff_cache/
+*.joblib
